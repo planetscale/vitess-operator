@@ -17,6 +17,7 @@ limitations under the License.
 package update
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -144,6 +145,36 @@ func TestPodContainerSecurityContextKeepsInjectedFields(t *testing.T) {
 		AllowPrivilegeEscalation: ptr.To(false),
 	})
 
+	if !equality.Semantic.DeepEqual(val, want) {
+		t.Errorf("val = %#v; want %#v", val, want)
+	}
+}
+
+func TestPodContainerSecurityContextKeepsEveryInjectedField(t *testing.T) {
+	// Admission may inject any field of a container's securityContext, so
+	// every field set on the live Pod must survive a desired context that sets
+	// none. The live context is filled by reflection, so a field that a
+	// k8s.io/api bump adds fails here until the merge restores it.
+	live := &corev1.SecurityContext{}
+	lv := reflect.ValueOf(live).Elem()
+	for i := 0; i < lv.NumField(); i++ {
+		f := lv.Field(i)
+		if f.Kind() != reflect.Pointer {
+			t.Fatalf("SecurityContext.%s is not a pointer; update PodContainerSecurityContext and this test", lv.Type().Field(i).Name)
+		}
+		f.Set(reflect.New(f.Type().Elem()))
+	}
+	want := live.DeepCopy()
+
+	val := live
+	PodContainerSecurityContext(&val, &corev1.SecurityContext{})
+
+	vv := reflect.ValueOf(val).Elem()
+	for i := 0; i < vv.NumField(); i++ {
+		if vv.Field(i).IsNil() {
+			t.Errorf("PodContainerSecurityContext dropped the injected field %s", vv.Type().Field(i).Name)
+		}
+	}
 	if !equality.Semantic.DeepEqual(val, want) {
 		t.Errorf("val = %#v; want %#v", val, want)
 	}

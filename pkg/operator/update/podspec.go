@@ -220,7 +220,8 @@ func SecurityContext(dst **corev1.SecurityContext, src *corev1.SecurityContext) 
 // 'src'. It leaves every field that 'src' doesn't set untouched, since those
 // might be set by mutating admission on the live Pod. For example, OpenShift's
 // SecurityContextConstraints inject runAsUser, runAsNonRoot and seLinuxOptions,
-// and the Pod Security admission plugin injects seccompProfile.
+// and a mutating policy webhook, such as one from Kyverno, can inject
+// seccompProfile.
 //
 // PodContainerSecurityContext uses rules appropriate for directly managing
 // Pods. Tolerating injected fields means a field removed from the desired
