@@ -44,4 +44,10 @@ func TestInitFlagsExposesTLSFlags(t *testing.T) {
 			}
 		}
 	}
+
+	for _, name := range []string{"logtostderr", "v"} {
+		if pflag.CommandLine.Lookup(name) == nil {
+			t.Errorf("klog flag --%s is not registered on the operator command line", name)
+		}
+	}
 }
