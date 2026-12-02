@@ -17,8 +17,10 @@ The default images of the operator now use MySQL 8.4 too:
   such as Percona XtraBackup and MySQL Shell, match the default mysqld image.
 
 This only affects clusters that do not set `spec.images` for mysqld and the Vitess components.
-For those clusters, upgrading the operator upgrades MySQL from 8.0 to 8.4. This upgrade cannot be undone: MySQL 8.0
-cannot start on data that MySQL 8.4 has upgraded.
+For those clusters, upgrading the operator upgrades MySQL from 8.0 to 8.4, in the same rollout as the upgrade of
+Vitess to its new default version. This upgrade cannot be undone: MySQL 8.0 cannot start on data that MySQL 8.4 has
+upgraded. To upgrade Vitess and MySQL one at a time instead, set the images to stay on MySQL 8.0 as shown below
+before you upgrade the operator, then remove them once Vitess runs the new version.
 
 To upgrade to MySQL 8.4, follow this path:
 

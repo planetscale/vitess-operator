@@ -35,6 +35,7 @@ jobs:
 
           - name: MySQL Upgrade Test
             make_target: mysql-upgrade-test
+            timeout_minutes: 35
 
           - name: Backup Restore Test
             make_target: backup-restore-test

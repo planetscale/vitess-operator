@@ -3,9 +3,9 @@
 # Please refer to the operator documentation for recommendations on
 # production settings.
 #
-# The MySQL upgrade test moves 101_initial_cluster_mysql80.yaml to this
-# cluster, which is the same one without images, so that it runs the
-# default images of the operator.
+# The MySQL upgrade test runs this cluster, which sets no images, so that
+# it runs the default images of the operator, before and after upgrading
+# the operator.
 apiVersion: planetscale.com/v2
 kind: VitessCluster
 metadata:

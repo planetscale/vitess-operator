@@ -1,10 +1,12 @@
 #!/bin/bash
 
-# This test upgrades MySQL from 8.0 to 8.4 the way an operator upgrade does for a cluster that runs
-# the default images. The cluster starts on the images that the operator used to default to,
-# vitess/lite:mysql80 with mysql:8.0.40, then the images are removed from its spec, so that it moves
-# to the current defaults, vitess/lite:mysql84 with mysql:8.4.x. Both use the same Vitess build, so
-# only MySQL changes.
+# This test upgrades the operator for a cluster that runs the default images, from the last release
+# of the operator (operator.yaml), whose defaults run Vitess on MySQL 8.0, to this one, whose defaults
+# run the next Vitess release on MySQL 8.4. As for users, the operator upgrade alone moves the cluster
+# to the new images, upgrading Vitess and MySQL in the same rollout.
+#
+# Once operator.yaml is a release whose defaults run MySQL 8.4, the first checks of the MySQL version
+# fail: the upgrade from MySQL 8.0 is then no longer the one operator users make, so retire this test.
 
 source ./tools/test.env
 source ./test/endtoend/utils.sh
@@ -35,23 +37,24 @@ function checkMysqldVersion() {
 }
 
 # checkInPlaceUpgrade:
-# $1: MySQL version the data was upgraded from, as MySQL logs it (80040 for 8.0.40)
+# $1: major and minor version the data was upgraded from, as MySQL logs it (800 for 8.0)
 # $2: major and minor version the data was upgraded to, as MySQL logs it (804 for 8.4)
 #
 # Checks that the mysqld of every vttablet pod upgraded the data that the previous version left in
-# its data volume, rather than starting from an empty one.
+# its data volume, rather than starting from an empty one. MySQL logs, for instance,
+# "Server upgrade from '80040' to '80413' completed."
 function checkInPlaceUpgrade() {
   local from="$1"
   local to="$2"
 
   local vttablet
   for vttablet in $(kubectl get pods -n example --no-headers -o custom-columns=":metadata.name" | grep "vttablet"); do
-    if ! kubectl logs -n example "${vttablet}" -c mysqld | grep -qE "Server upgrade from '${from}' to '${to}[0-9]{2}' completed"; then
-      echo "ERROR: the mysqld of ${vttablet} did not upgrade its data from ${from} to ${to}xx"
+    if ! kubectl logs -n example "${vttablet}" -c mysqld | grep -qE "Server upgrade from '${from}[0-9]{2}' to '${to}[0-9]{2}' completed"; then
+      echo "ERROR: the mysqld of ${vttablet} did not upgrade its data from ${from}xx to ${to}xx"
       printMysqlErrorFiles
       exit 1
     fi
-    echo "The mysqld of ${vttablet} upgraded its data from ${from}"
+    echo "The mysqld of ${vttablet} upgraded its data from ${from}xx"
   done
 }
 
@@ -95,16 +98,19 @@ function checkBackup() {
 setupKindCluster
 cd test/endtoend/operator || exit 1
 
-get_started "operator-latest.yaml" "101_initial_cluster_mysql80.yaml"
+get_started "operator.yaml" "cluster_mysql_defaults.yaml"
 checkSemiSyncSetup
-checkMysqldVersion 3 '^8\.0\.40$'
-checkPodSpecBySelectorWithTimeout example "planetscale.com/component=vtgate" 1 '"--mysql-server-version=8\.0\.40-Vitess"'
+checkMysqldVersion 3 '^8\.0\.[0-9]+$'
+checkPodSpecBySelectorWithTimeout example "planetscale.com/component=vtgate" 1 '"--mysql[-_]server[-_]version=8\.0\.[0-9]+-Vitess"'
 
-echo "Move the cluster to the default images"
-kubectl apply -f cluster_mysql_defaults.yaml
+echo "Upgrade Vitess Operator"
+kubectl apply -f operator-latest.yaml
+checkPodSpecBySelectorWithTimeout default "app=vitess-operator" 1 '"image":"vitess-operator-pr:latest"'
+checkPodStatusWithTimeout "vitess-operator(.*)1/1(.*)Running(.*)"
 
-# Each vttablet pod runs the vttablet image in its vttablet container and two init containers, and
-# the mysqld image in its mysqld container.
+# The new defaults reach the tablets through a rollout that the operator starts on its own, so wait
+# for its end state first: each vttablet pod runs the vttablet image in its vttablet container and
+# two init containers, and the mysqld image in its mysqld container.
 checkPodSpecBySelectorWithTimeout example "planetscale.com/component=vttablet" 9 '"image":"vitess/lite:mysql84"'
 checkPodSpecBySelectorWithTimeout example "planetscale.com/component=vttablet" 3 '"image":"mysql:8\.4\.[0-9]+"'
 waitForOperatorToObserveSpec example
@@ -112,10 +118,11 @@ waitForScheduledRolloutsToFinish example "planetscale.com/cluster=example"
 checkPodStatusWithTimeout "example-vttablet-zone1(.*)3/3(.*)Running(.*)" 3
 checkPodSpecBySelectorWithTimeout example "planetscale.com/component=vtgate" 1 '"image":"vitess/lite:mysql84"'
 checkPodSpecBySelectorWithTimeout example "planetscale.com/component=vtgate" 1 '"--mysql-server-version=8\.4\.[0-9]+-Vitess"'
+verifyVtGateVersion "25.0.0"
 
 checkSafeUpgradeEvents 3
 checkMysqldVersion 3 '^8\.4\.[0-9]+$'
-checkInPlaceUpgrade 80040 804
+checkInPlaceUpgrade 800 804
 
 setupPortForwarding
 waitForKeyspaceToBeServing commerce - 2
