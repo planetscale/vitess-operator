@@ -30,6 +30,10 @@ const (
 	MysqldContainerName = "mysqld"
 	mysqldCommand       = "/vt/bin/mysqlctld"
 
+	// vtRootInitContainerName is the init container that copies Vitess
+	// binaries, such as mysqlctld, out of the vttablet image.
+	vtRootInitContainerName = "init-vt-root"
+
 	mysqldExporterContainerName      = "mysqld-exporter"
 	mysqldExporterCommand            = "/bin/mysqld_exporter"
 	mysqldExporterMySQLCnf           = "client.cnf"
@@ -91,6 +95,15 @@ const (
 
 	mysqldConfigOverridesAnnotationName      = "planetscale.com/mysqld-config-overrides"
 	mysqldConfigOverridesAnnotationFieldPath = "metadata.annotations['" + mysqldConfigOverridesAnnotationName + "']"
+
+	mysqldVtbackupConfigOverridesAnnotationName      = "planetscale.com/mysqld-vtbackup-config-overrides"
+	mysqldVtbackupConfigOverridesAnnotationFieldPath = "metadata.annotations['" + mysqldVtbackupConfigOverridesAnnotationName + "']"
+
+	mysqldConfigOverridesFile         = "mysqld-config-overrides"
+	mysqldVtbackupConfigOverridesFile = "mysqld-vtbackup-config-overrides"
+	mysqldConfigOverridesVolumeName   = "pod-config"
+	mysqldConfigOverridesMountPath    = "/pod-config"
+	extraMyCnfEnvVar                  = "EXTRA_MY_CNF"
 
 	vtbackupTimeout            = 2 * time.Hour
 	vtbackupReplicationTimeout = 1 * time.Hour

@@ -195,7 +195,7 @@ func TestUpdatePodRemovedSecurityContextFieldChangesDesiredState(t *testing.T) {
 			merged := live.DeepCopy()
 			UpdatePod(merged, specWith(hardened.DeepCopy()))
 
-			c := findContainer(t, merged, tc.container)
+			c := podContainer(t, merged, tc.container)
 			assert.True(t, ptr.Deref(c.SecurityContext.Privileged, false), "the merge alone keeps the removed field")
 			assert.NotEqual(t, live.Annotations[desiredstatehash.Annotation], merged.Annotations[desiredstatehash.Annotation],
 				"the desired-state hash must change so the Pod is recreated")
@@ -203,7 +203,7 @@ func TestUpdatePodRemovedSecurityContextFieldChangesDesiredState(t *testing.T) {
 	}
 }
 
-func findContainer(t *testing.T, pod *corev1.Pod, name string) *corev1.Container {
+func podContainer(t *testing.T, pod *corev1.Pod, name string) *corev1.Container {
 	t.Helper()
 	for _, list := range [][]corev1.Container{pod.Spec.InitContainers, pod.Spec.Containers} {
 		for i := range list {
