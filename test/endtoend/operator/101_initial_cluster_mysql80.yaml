@@ -13,7 +13,9 @@ metadata:
   namespace: example
 spec:
   backup:
-    engine: xtrabackup
+    # The default engine. Percona XtraBackup would need the mysqld image to
+    # provide it, for the vtbackup pod that seeds the initial backup.
+    engine: builtin
     locations:
       - volume:
           persistentVolumeClaim:

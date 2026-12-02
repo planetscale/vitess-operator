@@ -74,8 +74,8 @@ function checkSafeUpgradeEvents() {
   echo "The operator prepared ${pods} vttablet pods for the MySQL upgrade"
 }
 
-# checkBackup takes a backup of commerce/-, which runs Percona XtraBackup from the vttablet image
-# against the mysqld of the mysqld image, so the two must be built for the same MySQL version.
+# checkBackup takes a backup of commerce/- with the builtin engine, the default one, which stops and
+# restarts the mysqld of a replica on the upgraded data.
 function checkBackup() {
   echo "Taking a backup of commerce/-"
   if ! vtctldclient BackupShard commerce/-; then
