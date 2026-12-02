@@ -77,9 +77,12 @@ spec:
             vttablet:
               extraFlags:
                 db-charset: utf8mb4
+              # The builtin backup engine decompresses the files of a
+              # backup in vttablet when it restores one, which takes more
+              # than 256Mi.
               resources:
                 limits:
-                  memory: 256Mi
+                  memory: 1024Mi
                 requests:
                   cpu: 100m
                   memory: 256Mi
