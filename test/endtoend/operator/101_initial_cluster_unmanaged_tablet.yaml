@@ -10,14 +10,14 @@ metadata:
 spec:
   tabletRefreshInterval: 10s
   images:
-    vtctld: vitess/lite:mysql80
+    vtctld: vitess/lite:mysql84
     vtadmin: vitess/vtadmin:latest
-    vtgate: vitess/lite:mysql80
-    vttablet: vitess/lite:mysql80
-    vtbackup: vitess/lite:mysql80
-    vtorc: vitess/lite:mysql80
+    vtgate: vitess/lite:mysql84
+    vttablet: vitess/lite:mysql84
+    vtbackup: vitess/lite:mysql84
+    vtorc: vitess/lite:mysql84
     mysqld:
-      mysql80Compatible: mysql:8.0.40
+      mysql80Compatible: mysql:8.4.13
     mysqldExporter: prom/mysqld-exporter:v0.18.0
   cells:
   - name: zone1
@@ -231,7 +231,7 @@ spec:
     spec:
       containers:
         - name: mysql
-          image: mysql:8.0
+          image: mysql:8.4
           env:
             - name: MYSQL_ROOT_PASSWORD
               value: password
