@@ -334,11 +334,17 @@ type ClusterBackupSpec struct {
 	// were originally taken.
 	// +kubebuilder:validation:MinItems=1
 	Locations []VitessBackupLocation `json:"locations"`
-	// Engine specifies the Vitess backup engine to use, either "builtin" or "xtrabackup".
+	// Engine specifies the Vitess backup engine to use: "builtin", "xtrabackup" or "mysqlshell".
 	// Note that if you change this after a Vitess cluster is already deployed,
 	// you must roll the change out to all tablets and then take a new backup
 	// from one tablet in each shard. Otherwise, new tablets trying to restore
 	// will find that the latest backup was created with the wrong engine.
+	// The "xtrabackup" and "mysqlshell" engines need the mysqld image to provide
+	// Percona XtraBackup or MySQL Shell, built for its MySQL version: the vtbackup
+	// pods, which seed the initial backup of each shard and take scheduled backups,
+	// run in that image. The vitess/lite images provide both tools, but the official
+	// mysql images provide neither, so use a vitess/lite image for mysqld, such as
+	// vitess/lite:mysql84, with these engines.
 	// Default: builtin
 	// +kubebuilder:validation:Enum=builtin;xtrabackup;mysqlshell
 	Engine VitessBackupEngine `json:"engine,omitempty"`
