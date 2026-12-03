@@ -43,6 +43,7 @@ func InitFlags() {
 		"s3-backup-storage-root":         false,
 		"s3-backup-force-path-style":     false,
 		"s3-backup-aws-endpoint":         false,
+		"s3-backup-aws-min-partsize":     false,
 	}
 
 	vtbackupFlags.VisitAll(func(f *pflag.Flag) {
@@ -122,27 +123,13 @@ func InitFlags() {
 		}
 	}
 
-	// Add flags registered by imported packages (e.g. glog and
-	// controller-runtime)
+	klogFlags := flag.NewFlagSet("klog", flag.ExitOnError)
+	klog.InitFlags(klogFlags)
+	pflag.CommandLine.AddGoFlagSet(klogFlags)
+
 	pflag.CommandLine.AddGoFlagSet(flag.CommandLine)
 
 	pflag.Parse()
-
-	// Initialize flags for klog, which is necessary to configure logging from
-	// the low-level k8s client libraries. We don't use glog ourselves, but we
-	// have dependencies that use it, so we have to follow the instructions for
-	// making klog coexist with glog:
-	// https://github.com/kubernetes/klog/blob/master/examples/coexist_glog/coexist_glog.go
-	klogFlags := flag.NewFlagSet("klog", flag.ExitOnError)
-	klog.InitFlags(klogFlags)
-	// Sync the glog and klog flags.
-	pflag.CommandLine.VisitAll(func(f1 *pflag.Flag) {
-		f2 := klogFlags.Lookup(f1.Name)
-		if f2 != nil {
-			value := f1.Value.String()
-			f2.Value.Set(value)
-		}
-	})
 
 	// Use a zap logr.Logger implementation. If none of the zap
 	// flags are configured (or if the zap flag set is not being
