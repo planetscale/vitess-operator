@@ -20,7 +20,7 @@ require (
 	k8s.io/kubectl v0.34.1
 	k8s.io/kubernetes v1.37.2
 	k8s.io/utils v0.0.0-20260626114624-be93311217bd
-	sigs.k8s.io/controller-runtime v0.25.2
+	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/controller-tools v0.23.0
 	sigs.k8s.io/kustomize/kustomize/v5 v5.8.3
 	vitess.io/vitess v0.25.0-dev.0.20261202184655-3c774f95bd29
