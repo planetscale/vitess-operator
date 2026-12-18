@@ -250,6 +250,7 @@ func updateSubcontrollerPod(pod *corev1.Pod, spec *corev1.PodSpec) {
 	// injected values.
 	desiredStateHash := desiredstatehash.NewBuilder()
 	desiredStateHash.AddContainersUpdates("containers", spec.Containers)
+	desiredStateHash.AddContainerSecurityContexts("containers-security-contexts", spec.Containers)
 	desiredStateHash.AddVolumeNames("volumes", spec.Volumes)
 	pod.Annotations[desiredstatehash.Annotation] = desiredStateHash.String()
 
