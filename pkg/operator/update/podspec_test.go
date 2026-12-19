@@ -115,3 +115,76 @@ func TestTopologySpreadConstraintsKeepsExtraEntries(t *testing.T) {
 
 	assert.Equal(t, []corev1.TopologySpreadConstraint{extra, src[0]}, dst)
 }
+
+func TestTopologySpreadConstraintsKeepsMatchLabelKeysExpressions(t *testing.T) {
+	// The kube-apiserver merges "<key> In [<value>]" into the selector of a
+	// constraint that has matchLabelKeys. The operator must not treat it as a diff.
+	baseSelector := metav1.LabelSelector{MatchLabels: map[string]string{"planetscale.com/cluster": "example"}}
+	injected := metav1.LabelSelectorRequirement{
+		Key:      "planetscale.com/shard",
+		Operator: metav1.LabelSelectorOpIn,
+		Values:   []string{"x-y"},
+	}
+	desired := func(maxSkew int32, keys []string) corev1.TopologySpreadConstraint {
+		sel := baseSelector
+		return corev1.TopologySpreadConstraint{
+			MaxSkew:           maxSkew,
+			TopologyKey:       "topology.kubernetes.io/zone",
+			WhenUnsatisfiable: corev1.DoNotSchedule,
+			LabelSelector:     &sel,
+			MatchLabelKeys:    keys,
+		}
+	}
+	live := func(c corev1.TopologySpreadConstraint) corev1.TopologySpreadConstraint {
+		sel := baseSelector
+		sel.MatchExpressions = []metav1.LabelSelectorRequirement{injected}
+		c.LabelSelector = &sel
+		return c
+	}
+
+	t.Run("live selector with apiserver expression is unchanged", func(t *testing.T) {
+		src := []corev1.TopologySpreadConstraint{desired(1, []string{"planetscale.com/shard"})}
+		dst := []corev1.TopologySpreadConstraint{live(desired(1, []string{"planetscale.com/shard"}))}
+		want := []corev1.TopologySpreadConstraint{live(desired(1, []string{"planetscale.com/shard"}))}
+
+		TopologySpreadConstraints(&dst, src)
+
+		assert.Equal(t, want, dst)
+	})
+
+	t.Run("other fields still update and src is not mutated", func(t *testing.T) {
+		src := []corev1.TopologySpreadConstraint{desired(2, []string{"planetscale.com/shard"})}
+		dst := []corev1.TopologySpreadConstraint{live(desired(1, []string{"planetscale.com/shard"}))}
+
+		TopologySpreadConstraints(&dst, src)
+
+		want := live(desired(2, []string{"planetscale.com/shard"}))
+		assert.Equal(t, []corev1.TopologySpreadConstraint{want}, dst)
+		assert.Equal(t, int32(2), dst[0].MaxSkew)
+		assert.Empty(t, src[0].LabelSelector.MatchExpressions)
+	})
+
+	t.Run("expression dropped when key leaves matchLabelKeys", func(t *testing.T) {
+		src := []corev1.TopologySpreadConstraint{desired(1, nil)}
+		dst := []corev1.TopologySpreadConstraint{live(desired(1, []string{"planetscale.com/shard"}))}
+
+		TopologySpreadConstraints(&dst, src)
+
+		assert.Equal(t, src, dst)
+	})
+
+	t.Run("expression for a key not in matchLabelKeys is replaced", func(t *testing.T) {
+		other := live(desired(1, []string{"planetscale.com/shard"}))
+		other.LabelSelector.MatchExpressions = []metav1.LabelSelectorRequirement{{
+			Key:      "other",
+			Operator: metav1.LabelSelectorOpIn,
+			Values:   []string{"x"},
+		}}
+		src := []corev1.TopologySpreadConstraint{desired(1, []string{"planetscale.com/shard"})}
+		dst := []corev1.TopologySpreadConstraint{other}
+
+		TopologySpreadConstraints(&dst, src)
+
+		assert.Equal(t, src, dst)
+	})
+}
