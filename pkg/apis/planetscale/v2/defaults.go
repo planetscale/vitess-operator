@@ -124,8 +124,12 @@ const (
 	// DefaultMysqlPortName is the name for the MySQL port.
 	DefaultMysqlPortName = "mysql"
 
-	defaultVitessLiteImage = "vitess/lite:latest"
-	defaultMySQLImage      = "mysql:8.0.40"
+	// defaultVitessLiteImage must name the MySQL flavor that matches the major
+	// version of defaultMySQLImage: the Vitess image provides the tools, such as
+	// Percona XtraBackup and MySQL Shell, that run against the mysqld of the
+	// mysqld image. The release tooling refuses a latest tag without a flavor.
+	defaultVitessLiteImage = "vitess/lite:mysql84"
+	defaultMySQLImage      = "mysql:8.4.13"
 
 	DefaultInitCPURequestMillis   = 100
 	DefaultInitMemoryRequestBytes = 32 * (1 << 20) // 32 MiB

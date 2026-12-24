@@ -66,6 +66,10 @@ upgrade-test: e2e-test-setup
 	echo "Running Upgrade test"
 	test/endtoend/upgrade_test.sh
 
+mysql-upgrade-test: e2e-test-setup
+	echo "Running MySQL Upgrade test"
+	test/endtoend/mysql_upgrade_test.sh
+
 backup-restore-test: e2e-test-setup
 	echo "Running Backup-Restore test"
 	test/endtoend/backup_restore_test.sh
