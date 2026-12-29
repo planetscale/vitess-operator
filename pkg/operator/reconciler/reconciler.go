@@ -57,6 +57,7 @@ type Strategy struct {
 
 		It's ok to set immutable fields here.
 		The returned object must be the same type as was given to the Kind field.
+		Return nil to leave the object uncreated for now.
 	*/
 	New func(key client.ObjectKey) runtime.Object
 

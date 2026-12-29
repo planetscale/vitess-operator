@@ -163,7 +163,12 @@ func (r *Reconciler) ReconcileObject(ctx context.Context, owner runtime.Object, 
 
 	if curObj == nil {
 		// The object we want doesn't exist, so create a new one.
-		newObj := s.New(key).(client.Object)
+		newRuntimeObj := s.New(key)
+		if newRuntimeObj == nil {
+			// The caller doesn't want the object to be created yet.
+			return nil
+		}
+		newObj := newRuntimeObj.(client.Object)
 		newObjMeta, err := meta.Accessor(newObj)
 		if err != nil {
 			return err
