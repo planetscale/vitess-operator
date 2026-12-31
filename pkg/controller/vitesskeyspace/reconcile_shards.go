@@ -64,10 +64,20 @@ func (r *reconcileHandler) reconcileShards(ctx context.Context) error {
 		r.vtk.Status.Partitionings[i] = planetscalev2.NewVitessKeyspacePartitioningStatus(p)
 	}
 
+	// Don't create shards while the durability policy is invalid. The keyspace
+	// record is not created with such a policy, so the first vttablet of a
+	// new shard would create the record without one, and the shard would then
+	// come up with the "none" policy instead of the one that was asked for.
+	// Shards that already exist are still reconciled.
+	createShards := r.checkDurabilityPolicy() == nil
+
 	err := r.reconciler.ReconcileObjectSet(ctx, r.vtk, keys, labels, reconciler.Strategy{
 		Kind: &planetscalev2.VitessShard{},
 
 		New: func(key client.ObjectKey) runtime.Object {
+			if !createShards {
+				return nil
+			}
 			return newVitessShard(key, r.vtk, labels, shardMap[key])
 		},
 		UpdateInPlace: func(key client.ObjectKey, obj runtime.Object) {

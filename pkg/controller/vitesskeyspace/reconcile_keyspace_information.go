@@ -18,6 +18,7 @@ package vitesskeyspace
 
 import (
 	"context"
+	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -25,12 +26,30 @@ import (
 	topodatapb "vitess.io/vitess/go/vt/proto/topodata"
 	vtctldatapb "vitess.io/vitess/go/vt/proto/vtctldata"
 	"vitess.io/vitess/go/vt/topo"
+	"vitess.io/vitess/go/vt/vtctl/reparentutil/policy"
 
 	"planetscale.dev/vitess-operator/pkg/operator/results"
 )
 
+// checkDurabilityPolicy returns an error if the keyspace asks for a durability
+// policy that is not registered in Vitess, such as a mistyped name.
+func (r *reconcileHandler) checkDurabilityPolicy() error {
+	durabilityPolicy := r.vtk.Spec.DurabilityPolicy
+	if durabilityPolicy == "" || policy.CheckDurabilityPolicyExists(durabilityPolicy) {
+		return nil
+	}
+	return fmt.Errorf("durabilityPolicy %q is not a registered durability policy", durabilityPolicy)
+}
+
 func (r *reconcileHandler) reconcileKeyspaceInformation(ctx context.Context) (reconcile.Result, error) {
 	resultBuilder := &results.Builder{}
+
+	// There is nothing to create or update until the name is corrected,
+	// because Vitess can't use a durability policy that is not registered.
+	if err := r.checkDurabilityPolicy(); err != nil {
+		r.recorder.Eventf(r.vtk, corev1.EventTypeWarning, "InvalidSpec", "%v; not setting the durability policy or creating new shards for keyspace %v", err, r.vtk.Spec.Name)
+		return resultBuilder.Error(err)
+	}
 
 	// Initialize the topo server before using it.
 	// This call is idempotent, so it is safe to call each time
