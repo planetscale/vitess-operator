@@ -17,7 +17,11 @@ limitations under the License.
 package update
 
 import (
+	"slices"
+
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // Volumes updates entries in 'dst' based on the values in 'src'.
@@ -298,6 +302,7 @@ srcLoop:
 // even if its label selector changed.
 // It leaves extra entries (found in 'dst' but not in 'src') untouched,
 // since those might be set by mutating admission webhooks or other controllers.
+// A matching entry's selector keeps the matchExpressions the kube-apiserver added for matchLabelKeys.
 func TopologySpreadConstraints(dst *[]corev1.TopologySpreadConstraint, src []corev1.TopologySpreadConstraint) {
 srcLoop:
 	for srcIndex := range src {
@@ -307,11 +312,47 @@ srcLoop:
 			dstObj := &(*dst)[dstIndex]
 			if dstObj.TopologyKey == srcObj.TopologyKey &&
 				dstObj.WhenUnsatisfiable == srcObj.WhenUnsatisfiable {
+				injected := injectedMatchLabelKeysExpressions(dstObj, srcObj)
 				*dstObj = *srcObj
+				if len(injected) > 0 {
+					// Copy the selector so we never write into src's shared pointer.
+					selector := &metav1.LabelSelector{}
+					if srcObj.LabelSelector != nil {
+						selector = srcObj.LabelSelector.DeepCopy()
+					}
+					selector.MatchExpressions = append(selector.MatchExpressions, injected...)
+					dstObj.LabelSelector = selector
+				}
 				continue srcLoop
 			}
 		}
 		// Otherwise, append it.
 		*dst = append(*dst, *srcObj)
 	}
+}
+
+// injectedMatchLabelKeysExpressions returns the entries of dstObj's selector
+// matchExpressions that the kube-apiserver merged in for srcObj.MatchLabelKeys
+// when the Pod was created: "<key> In [<one value>]" where key is listed in
+// srcObj.MatchLabelKeys and src does not already contain the same expression.
+// Keeping them stops the operator from seeing its own desired constraint as a
+// change on every reconcile. Expressions for keys no longer in matchLabelKeys
+// are not returned, so removing a key from the spec still shows as a change.
+func injectedMatchLabelKeysExpressions(dstObj, srcObj *corev1.TopologySpreadConstraint) []metav1.LabelSelectorRequirement {
+	if dstObj.LabelSelector == nil || len(srcObj.MatchLabelKeys) == 0 {
+		return nil
+	}
+	var injected []metav1.LabelSelectorRequirement
+	for _, req := range dstObj.LabelSelector.MatchExpressions {
+		if req.Operator != metav1.LabelSelectorOpIn || len(req.Values) != 1 ||
+			!slices.Contains(srcObj.MatchLabelKeys, req.Key) {
+			continue
+		}
+		if srcObj.LabelSelector != nil && slices.ContainsFunc(srcObj.LabelSelector.MatchExpressions,
+			func(e metav1.LabelSelectorRequirement) bool { return equality.Semantic.DeepEqual(e, req) }) {
+			continue
+		}
+		injected = append(injected, *req.DeepCopy())
+	}
+	return injected
 }
